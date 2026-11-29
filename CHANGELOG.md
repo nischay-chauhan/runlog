@@ -1,0 +1,32 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project follows [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Added
+
+- OpenAI, LangChain, and Anthropic adapter plans (see `docs/roadmap.md`).
+
+## [0.1.0] - 2026-11-29
+
+### Added
+
+- Versioned cassette schema with atomic JSON storage.
+- Record and replay of LLM and tool calls through `Case.llm` and `Case.tool`.
+- Request fingerprinting and strict replay validation.
+- Final-output snapshots with unified diffs.
+- Secret redaction by key name and user-supplied regex.
+- pytest plugin with the `runlog` fixture and `--runlog-record`,
+  `--runlog-replay`, `--runlog-update`, `--runlog-dir`, and
+  `--runlog-no-strict` options.
+- CLI commands: `runlog list`, `runlog show`, `runlog report`.
+- Self-contained HTML report.
+- Runnable SQL agent example with a committed cassette.
+- Unit and integration tests, ruff, mypy, and GitHub Actions CI.
+
+[Unreleased]: https://github.com/nischay-chauhan/runlog/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/nischay-chauhan/runlog/releases/tag/v0.1.0

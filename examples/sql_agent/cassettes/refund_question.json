@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "case": "refund_question",
+  "created_at": "2026-11-29T17:31:36.196988Z",
+  "git_sha": null,
+  "input": null,
+  "output": {
+    "answer": "You refunded $980.50 in November 2026."
+  },
+  "steps": [
+    {
+      "index": 0,
+      "type": "llm",
+      "name": "planner",
+      "request_hash": "sha256:6c994779a545e7c48515beaa4b8431034cdad1c60c005a3d3d36a344cc196715",
+      "request": {
+        "question": "How much did we refund in November 2026?",
+        "schema": "reimbursements(month TEXT, amount REAL)"
+      },
+      "response": {
+        "sql": "SELECT SUM(amount) AS total FROM reimbursements WHERE month = '2026-11'"
+      },
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cost_usd": 0.0
+      },
+      "duration_ms": 0.000636000550002791,
+      "error": null
+    },
+    {
+      "index": 1,
+      "type": "tool",
+      "name": "run_sql",
+      "request_hash": "sha256:8a889fcceea35c0bf8c383dbe7ca202afecd52446d82b80117574cb5a4a98629",
+      "request": {
+        "query": "SELECT SUM(amount) AS total FROM reimbursements WHERE month = '2026-11'"
+      },
+      "response": [
+        {
+          "total": 980.5
+        }
+      ],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cost_usd": 0.0
+      },
+      "duration_ms": 0.0008000006346264854,
+      "error": null
+    },
+    {
+      "index": 2,
+      "type": "llm",
+      "name": "responder",
+      "request_hash": "sha256:e43109325c1cb67a5cdbccbc7722e812297a172dcbf66e252b15a4ceade7d768",
+      "request": {
+        "question": "How much did we refund in November 2026?",
+        "rows": [
+          {
+            "total": 980.5
+          }
+        ]
+      },
+      "response": {
+        "answer": "You refunded $980.50 in November 2026."
+      },
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cost_usd": 0.0
+      },
+      "duration_ms": 0.0004659996193367988,
+      "error": null
+    }
+  ],
+  "metrics": {
+    "duration_ms": 0.2767060013866285,
+    "cost_usd": 0.0
+  },
+  "metadata": {}
+}

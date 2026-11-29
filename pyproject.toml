@@ -1,0 +1,107 @@
+[project]
+name = "runlog-dev"
+version = "0.1.0"
+description = "Pytest for AI agents: record, replay, and regression-test agent runs."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Nischay Chauhan", email = "masternischay@outlook.com" },
+]
+requires-python = ">=3.11"
+keywords = [
+    "ai",
+    "agents",
+    "llm",
+    "pytest",
+    "testing",
+    "replay",
+    "regression-testing",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Framework :: Pytest",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Software Development :: Testing",
+    "Typing :: Typed",
+]
+dependencies = [
+    "pydantic>=2.10",
+    "pytest>=8.0",
+]
+
+[project.optional-dependencies]
+openai = ["openai>=1.40"]
+langchain = ["langchain-core>=0.3"]
+
+[project.scripts]
+runlog = "runlog.cli:main"
+
+[project.entry-points.pytest11]
+runlog = "runlog.plugin"
+
+[dependency-groups]
+dev = [
+    "coverage[toml]>=7.6",
+    "mypy>=1.11",
+    "pre-commit>=3.8",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv]
+package = true
+
+[tool.uv.build-backend]
+module-name = "runlog"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF", "PTH", "TID", "C4", "DTZ", "RET", "ARG"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["ARG", "PLR2004"]
+"examples/**" = ["ARG", "PLR2004"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_unused_ignores = true
+show_error_codes = true
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+addopts = "-ra --strict-markers --strict-config"
+testpaths = ["tests"]
+markers = [
+    "runlog: mark a test as a Runlog agent regression case",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["runlog"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 90
+exclude_lines = [
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+]
