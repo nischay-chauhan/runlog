@@ -40,6 +40,7 @@ class Config:
     warn_cassette_kb: int = DEFAULT_WARN_CASSETTE_KB
     max_cassette_kb: int | None = None
     pricing: tuple[tuple[str, ModelPricing], ...] = ()
+    history_limit: int = 20
 
     def pricing_map(self) -> dict[str, ModelPricing]:
         """Return custom pricing overrides as a mapping."""
@@ -79,6 +80,12 @@ def _parse_mode(value: object, *, source: str) -> Mode:
 def _parse_positive_int(value: object, *, source: str) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
         raise ConfigError(f"{source} must be a positive integer, got {value!r}")
+    return value
+
+
+def _parse_non_negative_int(value: object, *, source: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise ConfigError(f"{source} must be a non-negative integer, got {value!r}")
     return value
 
 
@@ -171,6 +178,12 @@ def load_config(
 
     pricing = _parse_pricing(raw.get("pricing"))
 
+    history_limit = 20
+    if "history-limit" in raw:
+        history_limit = _parse_non_negative_int(
+            raw["history-limit"], source="[tool.runlog].history-limit"
+        )
+
     return Config(
         cassette_dir=selected_dir.resolve(),
         mode=selected_mode,
@@ -180,4 +193,5 @@ def load_config(
         warn_cassette_kb=warn_kb,
         max_cassette_kb=max_kb,
         pricing=pricing,
+        history_limit=history_limit,
     )

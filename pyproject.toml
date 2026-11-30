@@ -38,6 +38,7 @@ dependencies = [
 [project.optional-dependencies]
 openai = ["openai>=1.40"]
 langchain = ["langchain-core>=0.3"]
+watch = ["watchfiles>=0.21"]
 
 [project.scripts]
 runlog = "runlog.cli:main"
@@ -87,7 +88,7 @@ show_error_codes = true
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["openai.*", "langchain_core.*"]
+module = ["openai.*", "langchain_core.*", "watchfiles.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

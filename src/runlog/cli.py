@@ -15,8 +15,16 @@ from runlog.config import Config, load_config
 from runlog.diff import diff_cassettes, format_diff_markdown, format_diff_text
 from runlog.errors import CassetteError, RunlogError
 from runlog.insights import CaseInsights, SuiteInsights, analyze_cassette, analyze_suite
+from runlog.judge import judge_outputs
+from runlog.pr_summary import (
+    build_pr_summary,
+    format_pr_summary_markdown,
+    load_cassettes_from_dir,
+    load_cassettes_from_git_ref,
+)
 from runlog.report import render_html, render_suite_html
 from runlog.storage import CassetteStore
+from runlog.watcher import watch
 
 
 def _load_cli_config(args: argparse.Namespace) -> Config:
@@ -258,6 +266,114 @@ def _cmd_diff(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_watch(args: argparse.Namespace) -> int:
+    config = _load_cli_config(args)
+    watch(
+        config.cassette_dir,
+        pricing_overrides=config.pricing_map(),
+        warn_cassette_kb=config.warn_cassette_kb,
+    )
+    return 0
+
+
+def _cmd_history(args: argparse.Namespace) -> int:
+    config = _load_cli_config(args)
+    store = _store(config)
+    history = store.history_store()
+
+    if args.diff is not None:
+        past = history.load(args.case, args.diff)
+        current = store.load(args.case)
+        diff = diff_cassettes(
+            past,
+            current,
+            left_label=f"{args.case}@{args.diff}",
+            right_label=f"{args.case}@current",
+            pricing_overrides=config.pricing_map(),
+        )
+        print(format_diff_text(diff))
+        return 0
+
+    entries = history.list(args.case)
+    if args.json:
+        print(json.dumps([entry.to_dict() for entry in entries], indent=2, ensure_ascii=False))
+        return 0
+
+    if not entries:
+        print(f"no history for case {args.case!r}")
+        return 0
+
+    for idx, entry in enumerate(entries):
+        tokens = entry.input_tokens + entry.output_tokens
+        print(
+            f"[{idx:2}] {entry.timestamp:%Y-%m-%d %H:%M:%S}  "
+            f"{entry.steps:3} steps ({entry.llm_steps}L/{entry.tool_steps}T)  "
+            f"{tokens:6} tok  ${entry.cost_usd:.4f}  {entry.duration_ms:6.0f} ms"
+        )
+    return 0
+
+
+def _cmd_pr_summary(args: argparse.Namespace) -> int:
+    config = _load_cli_config(args)
+    head_cassettes = load_cassettes_from_dir(config.cassette_dir)
+    if args.base_dir is not None:
+        base_cassettes = load_cassettes_from_dir(args.base_dir)
+        base_label = str(args.base_dir)
+    else:
+        base_cassettes = load_cassettes_from_git_ref(args.base_ref, config.cassette_dir)
+        base_label = args.base_ref
+
+    summary = build_pr_summary(
+        base_cassettes,
+        head_cassettes,
+        base_label=base_label,
+        head_label="head",
+        warn_cassette_kb=config.warn_cassette_kb,
+        pricing_overrides=config.pricing_map(),
+    )
+    if args.format == "json":
+        rendered = json.dumps(summary.to_dict(), indent=2, ensure_ascii=False)
+    else:
+        rendered = format_pr_summary_markdown(summary)
+
+    if args.out is not None:
+        args.out.write_text(rendered + "\n", encoding="utf-8")
+    else:
+        print(rendered)
+
+    if args.fail_on_warnings and summary.has_warnings:
+        return 1
+    return 0
+
+
+def _cmd_judge(args: argparse.Namespace) -> int:
+    config = _load_cli_config(args)
+    cassette = _store(config).load(args.case)
+
+    if args.new_output is None:
+        raise RunlogError("--new-output is required; provide the replayed output as a string")
+
+    result = judge_outputs(
+        cassette.output,
+        args.new_output,
+        model=args.model,
+        api_key=args.api_key,
+        threshold=args.threshold,
+    )
+
+    if args.json:
+        print(json.dumps(result.to_dict(), indent=2, ensure_ascii=False))
+    else:
+        eq_label = "yes" if result.equivalent else "no"
+        print(
+            f"score: {result.score:.2f}  equivalent: {eq_label}  "
+            f"model: {result.model}  threshold: {result.threshold}"
+        )
+        print(f"reasoning: {result.reasoning}")
+
+    return 0 if result.equivalent else 1
+
+
 def _cmd_report(args: argparse.Namespace) -> int:
     config = _load_cli_config(args)
     store = _store(config)
@@ -345,6 +461,57 @@ def build_parser() -> argparse.ArgumentParser:
     report_parser.add_argument("--dir", dest="directory", type=Path, default=None)
     report_parser.add_argument("--out", type=Path, default=None)
     report_parser.set_defaults(func=_cmd_report)
+
+    watch_parser = subparsers.add_parser(
+        "watch", help="Watch cassette directory and print insights on change."
+    )
+    watch_parser.add_argument(
+        "--dir", dest="directory", type=Path, default=None, help="Cassette directory."
+    )
+    watch_parser.set_defaults(func=_cmd_watch)
+
+    history_parser = subparsers.add_parser(
+        "history", help="List archived runs for a case or diff against a past run."
+    )
+    history_parser.add_argument("case")
+    history_parser.add_argument("--dir", dest="directory", type=Path, default=None)
+    history_parser.add_argument(
+        "--diff", type=int, default=None, help="Diff history index N against current cassette."
+    )
+    history_parser.add_argument("--json", action="store_true", help="Print history entries JSON.")
+    history_parser.set_defaults(func=_cmd_history)
+
+    judge_parser = subparsers.add_parser(
+        "judge", help="Score semantic equivalence of a new output against a recorded cassette."
+    )
+    judge_parser.add_argument("case")
+    judge_parser.add_argument("--dir", dest="directory", type=Path, default=None)
+    judge_parser.add_argument("--model", default="gpt-4o-mini")
+    judge_parser.add_argument("--threshold", type=float, default=0.8)
+    judge_parser.add_argument("--api-key", default=None)
+    judge_parser.add_argument("--new-output", default=None)
+    judge_parser.add_argument("--json", action="store_true", help="Print judge result JSON.")
+    judge_parser.set_defaults(func=_cmd_judge)
+
+    pr_parser = subparsers.add_parser(
+        "pr-summary", help="Compare cassettes against a base ref or directory for PR comments."
+    )
+    pr_parser.add_argument("--dir", dest="directory", type=Path, default=None)
+    pr_parser.add_argument("--base-ref", default="HEAD~1", help="Git ref to compare against.")
+    pr_parser.add_argument("--base-dir", type=Path, default=None, help="Base cassette directory.")
+    pr_parser.add_argument(
+        "--format",
+        choices=("markdown", "json"),
+        default="markdown",
+        help="Output format.",
+    )
+    pr_parser.add_argument("--out", type=Path, default=None, help="Write summary to file.")
+    pr_parser.add_argument(
+        "--fail-on-warnings",
+        action="store_true",
+        help="Exit with code 1 when behavioral warnings exist.",
+    )
+    pr_parser.set_defaults(func=_cmd_pr_summary)
 
     return parser
 

@@ -10,6 +10,7 @@ from importlib.metadata import PackageNotFoundError, version
 
 from runlog.cassette import Cassette, Metrics, Step, Usage
 from runlog.diff import CassetteDiff, StepDiff, diff_cassettes
+from runlog.history import HistoryEntry, HistoryStore
 from runlog.insights import (
     CaseInsights,
     InsightFinding,
@@ -18,9 +19,12 @@ from runlog.insights import (
     analyze_cassette,
     analyze_suite,
 )
+from runlog.judge import JudgeResult, judge_outputs
+from runlog.pr_summary import PRSummary, build_pr_summary, format_pr_summary_markdown
 from runlog.pricing import ModelPricing
 from runlog.recorder import Case, RunlogSession
 from runlog.tools import instrument_tool
+from runlog.watcher import watch
 
 try:
     __version__ = version("runlog-dev")
@@ -32,9 +36,13 @@ __all__ = [
     "CaseInsights",
     "Cassette",
     "CassetteDiff",
+    "HistoryEntry",
+    "HistoryStore",
     "InsightFinding",
+    "JudgeResult",
     "Metrics",
     "ModelPricing",
+    "PRSummary",
     "RunlogSession",
     "Step",
     "StepDiff",
@@ -44,6 +52,10 @@ __all__ = [
     "__version__",
     "analyze_cassette",
     "analyze_suite",
+    "build_pr_summary",
     "diff_cassettes",
+    "format_pr_summary_markdown",
     "instrument_tool",
+    "judge_outputs",
+    "watch",
 ]

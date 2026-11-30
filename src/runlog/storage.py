@@ -12,6 +12,7 @@ from pathlib import Path
 
 from runlog.cassette import Cassette, validate_case_name
 from runlog.errors import CassetteError, CassetteNotFound
+from runlog.history import HistoryStore
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,6 +31,11 @@ class CassetteStore:
 
     def __init__(self, root: Path | str) -> None:
         self.root = Path(root)
+
+    def history_store(self) -> HistoryStore:
+        """Return a ``HistoryStore`` rooted in the same cassette directory."""
+
+        return HistoryStore(self.root)
 
     def path_for(self, case: str) -> Path:
         """Return the JSON path for a case, rejecting unsafe names."""

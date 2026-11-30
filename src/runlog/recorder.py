@@ -166,6 +166,7 @@ class Case:
         pricing: Mapping[str, ModelPricing] | None = None,
         max_cassette_kb: int | None = None,
         warn_cassette_kb: int = 256,
+        history_limit: int = 20,
     ) -> None:
         self.cassette = cassette
         self.mode = mode
@@ -175,6 +176,7 @@ class Case:
         self._pricing = dict(pricing) if pricing else None
         self._max_cassette_kb = max_cassette_kb
         self._warn_cassette_kb = warn_cassette_kb
+        self._history_limit = history_limit
         self._cursor = 0
         self._started = perf_counter()
         self._closed = False
@@ -590,6 +592,8 @@ class Case:
         if self.mode in ("record", "update"):
             self.cassette.recompute_metrics(duration_ms=(perf_counter() - self._started) * 1000)
             self._save_cassette()
+            if self._history_limit > 0:
+                self.store.history_store().record(self.cassette, limit=self._history_limit)
             return
 
         if self.strict and self._cursor != len(self.cassette.steps):
@@ -615,6 +619,7 @@ class RunlogSession:
         pricing: Mapping[str, ModelPricing] | None = None,
         max_cassette_kb: int | None = None,
         warn_cassette_kb: int = 256,
+        history_limit: int = 20,
         capture_git_sha: bool = True,
     ) -> None:
         if mode not in MODES:
@@ -625,6 +630,7 @@ class RunlogSession:
         self._pricing = dict(pricing) if pricing else None
         self._max_cassette_kb = max_cassette_kb
         self._warn_cassette_kb = warn_cassette_kb
+        self._history_limit = history_limit
         self._capture_git_sha = capture_git_sha
         try:
             self._redact_patterns = tuple(re.compile(pattern) for pattern in redact)
@@ -662,6 +668,7 @@ class RunlogSession:
             pricing=self._pricing,
             max_cassette_kb=self._max_cassette_kb,
             warn_cassette_kb=self._warn_cassette_kb,
+            history_limit=self._history_limit,
         )
         if input is not None and self.mode in ("record", "update"):
             case.set_input(input)

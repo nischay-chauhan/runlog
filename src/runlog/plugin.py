@@ -91,6 +91,7 @@ def runlog(pytestconfig: pytest.Config) -> RunlogSession:
         pricing=config.pricing_map(),
         max_cassette_kb=config.max_cassette_kb,
         warn_cassette_kb=config.warn_cassette_kb,
+        history_limit=config.history_limit,
     )
     records = pytestconfig.stash.get(_RECORDS_KEY, None)
     if records is not None:
