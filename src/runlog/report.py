@@ -89,9 +89,10 @@ def render_html(cassette: Cassette) -> str:
   .name {{ font-weight: 600; }}
   .meta {{ margin-left: auto; color: var(--muted); font-size: .85rem; }}
   .grid {{
-    display: grid; grid-template-columns: 1fr 1fr;
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 1rem; padding: 0 1rem 1rem;
   }}
+  .grid > div {{ min-width: 0; }}
   @media (max-width: 760px) {{ .grid {{ grid-template-columns: 1fr; }} }}
   h4 {{
     margin: .5rem 0 .35rem; font-size: .8rem;
@@ -100,6 +101,7 @@ def render_html(cassette: Cassette) -> str:
   pre {{
     margin: 0; padding: .8rem; overflow: auto; border: 1px solid var(--line);
     border-radius: .5rem; font-size: .82rem; max-height: 24rem;
+    white-space: pre-wrap; overflow-wrap: anywhere;
   }}
   .output {{ margin-top: 1.5rem; }}
 </style>

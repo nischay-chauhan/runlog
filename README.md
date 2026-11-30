@@ -2,7 +2,7 @@
 
 **Pytest for AI agents.** Record an agent run once, replay it deterministically in CI, and fail when behavior changes unexpectedly.
 
-> **Status: pre-alpha.** The core record/replay loop works and is tested. LLM adapters, the GitHub Action, and the PyPI release are next. The cassette format is versioned, but APIs may change before 1.0.
+> **Status: pre-alpha.** The core record/replay loop and OpenAI/LangChain adapters work and are tested. The GitHub Action and PyPI release are next. The cassette format is versioned, but APIs may change before 1.0.
 
 ## The problem
 
@@ -41,6 +41,29 @@ The cassette stores each step's request fingerprint, response, token usage, cost
 .runlog/cassettes/refund_question.json
 ```
 
+### Automatic SDK instrumentation
+
+Manual `case.llm(...)` calls are fine for simple agents. For an SDK-backed
+agent, wrap the client instead:
+
+```python
+from openai import OpenAI
+from runlog.adapters.openai import instrument_openai
+
+
+def test_refund_question(runlog):
+    with runlog.case("refund_question") as case:
+        client = instrument_openai(OpenAI(), case)
+        result = answer(client)
+    runlog.assert_snapshot(result)
+```
+
+The adapter records Chat Completions and Responses API calls, sync or async.
+LangChain chat models work the same way with
+`instrument_chat_model(ChatOpenAI(...), case)`. During replay the recorded JSON
+is rebuilt into the SDK's response types, so the agent code sees the objects it
+expects.
+
 ## Quickstart
 
 Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/). Runlog is not on PyPI yet, so install from source:
@@ -72,6 +95,16 @@ Inspect the cassette:
 ```bash
 uv run runlog show refund_question --dir examples/sql_agent/cassettes
 uv run runlog report refund_question --dir examples/sql_agent/cassettes
+```
+
+There is also an OpenAI adapter demo with a committed cassette. It uses real
+SDK response types but a deterministic offline client:
+
+```bash
+uv sync --extra openai
+uv run pytest examples/openai_agent \
+  --runlog-replay \
+  --runlog-dir examples/openai_agent/cassettes
 ```
 
 ## Configuration
@@ -122,13 +155,18 @@ runlog report CASE [--dir PATH] [--out F]  Write a self-contained HTML report
 - [x] pytest plugin (`runlog` fixture, `--runlog-*` flags)
 - [x] CLI: `list`, `show`, `report`
 - [x] Self-contained HTML report
+- [x] OpenAI adapter: Chat Completions + Responses, sync and async
+- [x] LangChain adapter: `invoke` and `ainvoke`
+- [x] Async record/replay and SDK-object deserialization
+- [x] Offline adapter demo with a committed cassette
 - [x] Unit + integration tests, ruff, mypy, GitHub Actions
 
 ## Next
 
-- [ ] OpenAI and LangChain adapters (automatic instrumentation)
 - [ ] `runlog diff` between two cassettes
 - [ ] GitHub Action with PR summary
+- [ ] Cassette size guard for oversized payloads
+- [ ] "Instrument your agent in 10 minutes" guide
 - [ ] pytest plugin listing and PyPI release
 - [ ] TypeScript SDK
 - [ ] Benchmark: overhead, determinism, regressions caught
@@ -143,6 +181,14 @@ uv run pytest
 uv run ruff check .
 uv run ruff format --check .
 uv run mypy src
+```
+
+The adapter tests that use real OpenAI/LangChain types need the optional
+extras; the coverage job installs them:
+
+```bash
+uv sync --extra openai --extra langchain
+uv run coverage run -m pytest && uv run coverage report
 ```
 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the project layout and PR checklist.

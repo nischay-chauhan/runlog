@@ -1,6 +1,6 @@
 [project]
 name = "runlog-dev"
-version = "0.1.0"
+version = "0.2.0"
 description = "Pytest for AI agents: record, replay, and regression-test agent runs."
 readme = "README.md"
 license = "MIT"
@@ -73,6 +73,7 @@ select = ["E", "F", "I", "UP", "B", "SIM", "RUF", "PTH", "TID", "C4", "DTZ", "RE
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["ARG", "PLR2004"]
+"tests/adapters/**" = ["E402"]
 "examples/**" = ["ARG", "PLR2004"]
 
 [tool.ruff.format]
@@ -84,6 +85,10 @@ strict = true
 warn_unused_ignores = true
 show_error_codes = true
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["openai.*", "langchain_core.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 minversion = "8.0"

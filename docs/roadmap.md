@@ -1,6 +1,6 @@
 # Roadmap
 
-## v0.1 — Foundation (current)
+## v0.1 — Foundation
 
 - [x] Cassette schema v1 + atomic JSON storage
 - [x] Record/replay of LLM and tool calls
@@ -12,10 +12,12 @@
 - [x] Self-contained HTML report
 - [x] Unit/integration tests, ruff, mypy, CI
 
-## v0.2 — Make it usable on a real agent
+## v0.2 — Make it usable on a real agent (current)
 
-- [ ] OpenAI adapter (Chat Completions + Responses API)
-- [ ] LangChain adapter (chat models + tool calls)
+- [x] OpenAI adapter (Chat Completions + Responses API)
+- [x] LangChain adapter (chat models, sync and async)
+- [x] Async record/replay and SDK-object reconstruction
+- [x] Offline adapter demo with a committed cassette
 - [ ] `runlog diff CASE_A CASE_B` for two cassettes
 - [ ] GitHub Action with a PR summary comment
 - [ ] Cassette size guard and a clear error for oversized payloads

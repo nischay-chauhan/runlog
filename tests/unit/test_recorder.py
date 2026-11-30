@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 
 from runlog.cassette import Usage
@@ -159,3 +161,86 @@ def test_a_failed_case_is_not_saved(store: CassetteStore) -> None:
         raise RuntimeError("boom")
 
     assert not store.exists("demo")
+
+
+def test_usage_callable_is_resolved_after_the_call(store: CassetteStore) -> None:
+    session = RunlogSession(store, mode="record")
+    with session.case("demo") as case:
+        case.llm(
+            name="fake",
+            request={"prompt": "hi"},
+            call=lambda: {"tokens": (7, 3)},
+            usage=lambda result: Usage(
+                input_tokens=result["tokens"][0],
+                output_tokens=result["tokens"][1],
+            ),
+        )
+
+    step = store.load("demo").steps[0]
+    assert step.usage.input_tokens == 7
+    assert step.usage.output_tokens == 3
+
+
+def test_deserialize_hook_rebuilds_the_replay_response(store: CassetteStore) -> None:
+    class Response:
+        def __init__(self, text: str) -> None:
+            self.text = text
+
+    session = RunlogSession(store, mode="record")
+    with session.case("demo") as case:
+        recorded = case.llm(
+            name="fake",
+            request={"prompt": "hi"},
+            call=lambda: Response("hello"),
+            serialize=lambda response: {"text": response.text},
+        )
+    assert recorded.text == "hello"
+
+    replay = RunlogSession(store, mode="replay")
+    with replay.case("demo") as case:
+        replayed = case.llm(
+            name="fake",
+            request={"prompt": "hi"},
+            call=lambda: Response("network was called"),
+            deserialize=lambda data: Response(data["text"]),
+        )
+
+    assert isinstance(replayed, Response)
+    assert replayed.text == "hello"
+
+
+def test_async_llm_and_tool_record_and_replay(store: CassetteStore) -> None:
+    async def record() -> tuple[dict[str, str], list[dict[str, int]]]:
+        session = RunlogSession(store, mode="record")
+        with session.case("async-demo") as case:
+            value = await case.llm_async(
+                name="fake",
+                request={"prompt": "hi"},
+                call=lambda: _async_result({"text": "hello"}),
+                usage=lambda result: Usage(input_tokens=3, output_tokens=2),
+            )
+            rows = await case.tool_async(
+                name="sql",
+                args={"query": "select 1"},
+                call=lambda: _async_result([{"n": 1}]),
+            )
+        return value, rows
+
+    assert asyncio.run(record()) == ({"text": "hello"}, [{"n": 1}])
+
+    async def replay() -> tuple[dict[str, str], list[dict[str, int]]]:
+        async def boom() -> None:
+            raise AssertionError("the real call was made during replay")
+
+        session = RunlogSession(store, mode="replay")
+        with session.case("async-demo") as case:
+            value = await case.llm_async(name="fake", request={"prompt": "hi"}, call=boom)
+            rows = await case.tool_async(name="sql", args={"query": "select 1"}, call=boom)
+        return value, rows
+
+    assert asyncio.run(replay()) == ({"text": "hello"}, [{"n": 1}])
+    assert store.load("async-demo").steps[0].usage.input_tokens == 3
+
+
+async def _async_result(value: object) -> object:
+    return value

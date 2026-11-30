@@ -28,3 +28,4 @@ htmlcov/
 # Generated Runlog artifacts
 .runlog/*.tmp
 *-report.html
+*-report.png

@@ -10,7 +10,7 @@ from __future__ import annotations
 import difflib
 import json
 import re
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from time import perf_counter
 from typing import Any, Literal, TypeVar, cast
@@ -108,14 +108,20 @@ class Case:
         name: str,
         request: Any,
         call: Callable[[], T],
-        usage: Usage | None = None,
-        serialize: Callable[[Any], Any] | None = None,
+        usage: Usage | Callable[[T], Usage] | None = None,
+        serialize: Callable[[T], Any] | None = None,
+        deserialize: Callable[[Any], T] | None = None,
     ) -> T:
         """Record or replay an LLM call.
 
         In record/update mode ``call`` is executed and its result is stored.
         In replay mode ``call`` is never executed; the recorded response is
         returned after the request fingerprint is verified.
+
+        ``usage`` may be a fixed :class:`Usage` or a callable that derives usage
+        from the result. ``deserialize`` converts the stored JSON response back
+        into the object the caller expects; SDK adapters use it to rebuild
+        response models during replay.
         """
 
         return self._call(
@@ -125,6 +131,38 @@ class Case:
             call=call,
             usage=usage,
             serialize=serialize,
+            deserialize=deserialize,
+        )
+
+    async def llm_async(
+        self,
+        *,
+        name: str,
+        request: Any,
+        call: Callable[[], Awaitable[T]],
+        usage: Usage | Callable[[T], Usage] | None = None,
+        serialize: Callable[[T], Any] | None = None,
+        deserialize: Callable[[Any], T] | None = None,
+    ) -> T:
+        """Async variant of :meth:`llm`."""
+
+        prepared_request, request_hash = self._prepare_request(request)
+        if self.mode in ("record", "update"):
+            started = perf_counter()
+            result = await call()
+            self._record_step(
+                "llm",
+                name=name,
+                prepared_request=prepared_request,
+                request_hash=request_hash,
+                result=result,
+                duration_ms=(perf_counter() - started) * 1000,
+                usage=usage,
+                serialize=serialize,
+            )
+            return result
+        return self._replay_step(
+            kind="llm", name=name, request_hash=request_hash, deserialize=deserialize
         )
 
     def tool(
@@ -133,7 +171,8 @@ class Case:
         name: str,
         args: Any,
         call: Callable[[], T],
-        serialize: Callable[[Any], Any] | None = None,
+        serialize: Callable[[T], Any] | None = None,
+        deserialize: Callable[[Any], T] | None = None,
     ) -> T:
         """Record or replay a tool call."""
 
@@ -144,10 +183,79 @@ class Case:
             call=call,
             usage=None,
             serialize=serialize,
+            deserialize=deserialize,
+        )
+
+    async def tool_async(
+        self,
+        *,
+        name: str,
+        args: Any,
+        call: Callable[[], Awaitable[T]],
+        serialize: Callable[[T], Any] | None = None,
+        deserialize: Callable[[Any], T] | None = None,
+    ) -> T:
+        """Async variant of :meth:`tool`."""
+
+        prepared_request, request_hash = self._prepare_request(args)
+        if self.mode in ("record", "update"):
+            started = perf_counter()
+            result = await call()
+            self._record_step(
+                "tool",
+                name=name,
+                prepared_request=prepared_request,
+                request_hash=request_hash,
+                result=result,
+                duration_ms=(perf_counter() - started) * 1000,
+                usage=None,
+                serialize=serialize,
+            )
+            return result
+        return self._replay_step(
+            kind="tool", name=name, request_hash=request_hash, deserialize=deserialize
         )
 
     def _prepare(self, value: Any) -> Any:
         return jsonable(redact(value, self._redact_patterns))
+
+    def _prepare_request(self, request: Any) -> tuple[Any, str]:
+        if self._closed:
+            raise RunlogError(f"case {self.name!r} is already closed")
+        prepared_request = self._prepare(request)
+        return prepared_request, hash_request(prepared_request)
+
+    def _resolve_usage(self, usage: Usage | Callable[[T], Usage] | None, result: T) -> Usage:
+        if usage is None:
+            return Usage()
+        if isinstance(usage, Usage):
+            return usage
+        return usage(result)
+
+    def _record_step(
+        self,
+        kind: Literal["llm", "tool"],
+        *,
+        name: str,
+        prepared_request: Any,
+        request_hash: str,
+        result: T,
+        duration_ms: float,
+        usage: Usage | Callable[[T], Usage] | None,
+        serialize: Callable[[T], Any] | None,
+    ) -> None:
+        serialized = serialize(result) if serialize is not None else result
+        step = Step(
+            index=len(self.cassette.steps),
+            type=kind,
+            name=name,
+            request_hash=request_hash,
+            request=prepared_request,
+            response=self._prepare(serialized),
+            usage=self._resolve_usage(usage, result),
+            duration_ms=duration_ms,
+        )
+        self.cassette.add_step(step)
 
     def _call(
         self,
@@ -156,34 +264,42 @@ class Case:
         name: str,
         request: Any,
         call: Callable[[], T],
-        usage: Usage | None,
-        serialize: Callable[[Any], Any] | None,
+        usage: Usage | Callable[[T], Usage] | None,
+        serialize: Callable[[T], Any] | None,
+        deserialize: Callable[[Any], T] | None,
     ) -> T:
-        if self._closed:
-            raise RunlogError(f"case {self.name!r} is already closed")
-
-        prepared_request = self._prepare(request)
-        request_hash = hash_request(prepared_request)
+        prepared_request, request_hash = self._prepare_request(request)
 
         if self.mode in ("record", "update"):
             started = perf_counter()
             result = call()
-            duration_ms = (perf_counter() - started) * 1000
-            serialized = serialize(result) if serialize is not None else result
-            step = Step(
-                index=len(self.cassette.steps),
-                type=kind,
+            self._record_step(
+                kind,
                 name=name,
+                prepared_request=prepared_request,
                 request_hash=request_hash,
-                request=prepared_request,
-                response=self._prepare(serialized),
-                usage=usage or Usage(),
-                duration_ms=duration_ms,
+                result=result,
+                duration_ms=(perf_counter() - started) * 1000,
+                usage=usage,
+                serialize=serialize,
             )
-            self.cassette.add_step(step)
             return result
 
+        return self._replay_step(
+            kind=kind, name=name, request_hash=request_hash, deserialize=deserialize
+        )
+
+    def _replay_step(
+        self,
+        *,
+        kind: Literal["llm", "tool"],
+        name: str,
+        request_hash: str,
+        deserialize: Callable[[Any], T] | None,
+    ) -> T:
         step = self._next_step(kind=kind, name=name, request_hash=request_hash)
+        if deserialize is not None:
+            return deserialize(step.response)
         return cast(T, step.response)
 
     def _next_step(self, *, kind: str, name: str, request_hash: str) -> Step:

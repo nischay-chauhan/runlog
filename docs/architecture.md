@@ -13,7 +13,9 @@ src/runlog/
 ├── cli.py             list / show / report
 ├── report.py          Self-contained HTML rendering
 ├── errors.py          Exception hierarchy
-└── adapters/          Future OpenAI/LangChain/Anthropic instrumentation
+└── adapters/
+    ├── openai.py      Chat Completions + Responses proxies
+    └── langchain.py   Chat model proxy
 ```
 
 ## Record flow
@@ -60,6 +62,34 @@ runlog.assert_snapshot(value) ──► compare with recorded output ──► d
 
 The real callables are never invoked in replay mode. That is the property the
 integration test enforces by passing a callable that raises.
+
+## Adapter flow
+
+Adapters are thin proxies around SDK clients. They do not own any record/replay
+state; they translate a call into `Case.llm` / `Case.tool` with three hooks:
+
+```text
+instrument_openai(OpenAI(), case)
+        │
+        ▼
+client.chat.completions.create(...)
+        │
+        ▼
+Case.llm(
+    request = {"kwargs": ..., "args": ...},
+    call    = lambda: real_create(...),
+    usage   = lambda response: Usage(...),       # after a real call
+    deserialize = lambda data: ChatCompletion.model_validate(data),
+)
+```
+
+- `request` is the JSON-safe call shape used for the fingerprint.
+- `usage` derives token counts from the live SDK object.
+- `deserialize` rebuilds the SDK object from cassette JSON during replay.
+  Both the OpenAI and LangChain imports are lazy, so a replay works even when
+  the optional SDK is not installed (it returns plain JSON instead).
+
+The async variants (`llm_async`, `tool_async`) follow the same path.
 
 ## Key decisions
 
@@ -115,9 +145,9 @@ canonicalization.
 
 ## Extension points
 
-- **Adapters** wrap SDK clients and call `Case.llm` / `Case.tool` with a
-  serializer. They should not duplicate record/replay logic.
-- **`serialize` hook** lets callers map SDK objects to JSON without changing
-  the core.
+- **Adapters** wrap SDK clients and call `Case.llm` / `Case.tool` with
+  serialization hooks. They should not duplicate record/replay logic.
+- **`serialize` / `deserialize` hooks** map SDK objects to JSON and back
+  without changing the core.
 - **`metadata`** on a cassette is free-form for future tooling.
 - **`schema_version`** gates breaking format changes.

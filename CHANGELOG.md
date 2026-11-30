@@ -7,9 +7,25 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-30
+
 ### Added
 
-- OpenAI, LangChain, and Anthropic adapter plans (see `docs/roadmap.md`).
+- OpenAI adapter for Chat Completions and Responses API calls, sync and async,
+  with lazy reconstruction of SDK response objects during replay.
+- LangChain adapter for chat model `invoke` and `ainvoke`, including stable
+  request fingerprints that ignore callback handlers.
+- Async record/replay primitives: `Case.llm_async` and `Case.tool_async`.
+- `deserialize` hook on `Case.llm` and `Case.tool` to rebuild SDK objects.
+- Usage can be derived from the response with a callable.
+- Offline OpenAI adapter example with a committed cassette.
+- SDK compatibility tests and a CI job that installs the optional extras and
+  enforces the coverage gate.
+
+### Changed
+
+- HTML report columns now wrap long JSON payloads instead of pushing the
+  response column off-screen.
 
 ## [0.1.0] - 2026-11-29
 
@@ -28,5 +44,6 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - Runnable SQL agent example with a committed cassette.
 - Unit and integration tests, ruff, mypy, and GitHub Actions CI.
 
-[Unreleased]: https://github.com/nischay-chauhan/runlog/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/nischay-chauhan/runlog/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/nischay-chauhan/runlog/releases/tag/v0.2.0
 [0.1.0]: https://github.com/nischay-chauhan/runlog/releases/tag/v0.1.0

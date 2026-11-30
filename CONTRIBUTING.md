@@ -20,10 +20,17 @@ Run the checks:
 
 ```bash
 uv run pytest
-uv run coverage run -m pytest && uv run coverage report
 uv run ruff check .
 uv run ruff format --check .
 uv run mypy src
+```
+
+The coverage gate and the real-SDK compatibility tests need the optional
+extras:
+
+```bash
+uv sync --extra openai --extra langchain
+uv run coverage run -m pytest && uv run coverage report
 ```
 
 Install the pre-commit hooks (optional but recommended):
@@ -36,8 +43,10 @@ uv run pre-commit install
 
 ```text
 src/runlog/           library code (src layout, typed)
+src/runlog/adapters/  OpenAI and LangChain instrumentation proxies
 tests/unit/           fast unit tests
 tests/integration/    pytest-plugin tests via pytester
+tests/adapters/       real-SDK compatibility tests (optional extras)
 examples/             runnable agents and committed cassettes
 docs/                 specification, format, architecture, roadmap
 ```
@@ -53,8 +62,7 @@ Design rules:
 
 ## Good first issues
 
-- Add an OpenAI adapter with a fake client test.
-- Add a LangChain adapter.
+- Add an Anthropic Messages API adapter.
 - Implement `runlog diff` between two cassettes.
 - Add a `--runlog-report` flag that writes an HTML report after a pytest run.
 - Improve the HTML report's mobile layout.
