@@ -29,6 +29,7 @@ from runlog.errors import (
     RunlogError,
 )
 from runlog.insights import CaseInsights, analyze_cassette
+from runlog.judge import JudgeResult, judge_outputs
 from runlog.pricing import ModelPricing, enrich_usage
 from runlog.storage import CassetteStore
 
@@ -582,6 +583,38 @@ class Case:
         if prepared != expected:
             raise AssertionError(format_diff(expected, prepared, case=self.name))
 
+    def assert_semantic_snapshot(
+        self,
+        actual: Any,
+        *,
+        model: str = "gpt-4o-mini",
+        threshold: float = 0.8,
+        api_key: str | None = None,
+        base_url: str | None = None,
+    ) -> JudgeResult | None:
+        """Compare the agent result semantically against the recorded snapshot."""
+
+        prepared = self._prepare(actual)
+        if self.mode in ("record", "update"):
+            self.cassette.output = prepared
+            self._save_cassette()
+            return None
+
+        result = judge_outputs(
+            self.cassette.output,
+            prepared,
+            model=model,
+            api_key=api_key,
+            threshold=threshold,
+            base_url=base_url,
+        )
+        if not result.equivalent:
+            raise AssertionError(
+                f"semantic snapshot mismatch for case {self.name!r} "
+                f"(score={result.score:.2f} < {threshold}): {result.reasoning}"
+            )
+        return result
+
     def close(self) -> None:
         """Finalize the case, saving it in record/update mode."""
 
@@ -701,3 +734,26 @@ class RunlogSession:
         if self._last_case is None:
             raise RunlogError("assert_snapshot() must be called after a runlog.case(...) block")
         self._last_case.assert_snapshot(actual)
+
+    def assert_semantic_snapshot(
+        self,
+        actual: Any,
+        *,
+        model: str = "gpt-4o-mini",
+        threshold: float = 0.8,
+        api_key: str | None = None,
+        base_url: str | None = None,
+    ) -> JudgeResult | None:
+        """Compare the last case's result semantically against its recorded snapshot."""
+
+        if self._last_case is None:
+            raise RunlogError(
+                "assert_semantic_snapshot() must be called after a runlog.case(...) block"
+            )
+        return self._last_case.assert_semantic_snapshot(
+            actual,
+            model=model,
+            threshold=threshold,
+            api_key=api_key,
+            base_url=base_url,
+        )

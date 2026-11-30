@@ -2,7 +2,7 @@
 
 **Pytest for AI agents.** Record an agent run once, replay it deterministically in CI, and fail when behavior changes unexpectedly.
 
-> **Status: pre-alpha.** The core record/replay loop and OpenAI/LangChain adapters work and are tested. The GitHub Action and PyPI release are next. The cassette format is versioned, but APIs may change before 1.0.
+> **Status: alpha.** Core record/replay, 7 SDK/HTTP adapters, behavioral insights, cassette diffing, run history, LLM-judge scoring, `runlog watch`, HTML reports, and a GitHub Action are implemented and tested. PyPI publishing is next; the cassette `schema_version = 1` contract is preserved.
 
 ## The problem
 
@@ -44,25 +44,27 @@ The cassette stores each step's request fingerprint, response, token usage, cost
 ### Automatic SDK instrumentation
 
 Manual `case.llm(...)` calls are fine for simple agents. For an SDK-backed
-agent, wrap the client instead:
+agent, wrap the client, model, runner, HTTP session, or tool with `instrument(...)`:
 
 ```python
 from openai import OpenAI
-from runlog.adapters.openai import instrument_openai
+from runlog import instrument
 
 
 def test_refund_question(runlog):
     with runlog.case("refund_question") as case:
-        client = instrument_openai(OpenAI(), case)
+        client = instrument(OpenAI(), case)
         result = answer(client)
     runlog.assert_snapshot(result)
 ```
 
-The adapter records Chat Completions and Responses API calls, sync or async.
-LangChain chat models work the same way with
-`instrument_chat_model(ChatOpenAI(...), case)`. During replay the recorded JSON
-is rebuilt into the SDK's response types, so the agent code sees the objects it
-expects.
+`instrument(target, case)` auto-detects **OpenAI** (Chat Completions + Responses API), **Anthropic** (`messages.create`), **Google Gemini** (`google-genai`), **LangChain** (`invoke`/`ainvoke`), **OpenAI Agents SDK** (`Runner.run`/`run_sync` & `Agent`), **LiteLLM** (`completion`/`acompletion`), **httpx / requests** (recorded as tool steps), and Python callables. Specific `instrument_*` functions are also exported from `runlog` and `runlog.adapters`. During replay, recorded JSON is rebuilt into the SDK's response types when installed.
+
+For non-deterministic wording, use semantic snapshot assertions:
+
+```python
+runlog.assert_semantic_snapshot(result, model="gpt-4o-mini", threshold=0.8)
+```
 
 ## Quickstart
 
@@ -119,6 +121,7 @@ strict = true                   # fail if replay uses fewer steps than recorded
 redact = ["sk-[A-Za-z0-9]+"]    # regexes applied to recorded strings
 warn-cassette-kb = 256          # warn in insights/reports above this size
 max-cassette-kb = 1024          # optional hard cap on recorded cassette size
+history-limit = 20              # archived runs kept per case (0 disables)
 
 [tool.runlog.pricing."my-custom-model"]
 input = 0.50                    # USD per 1M input tokens
@@ -137,11 +140,16 @@ Secret-looking keys (`api_key`, `authorization`, `password`, `token`, …) are r
 ## CLI
 
 ```text
-runlog list     [--dir PATH] [--json]               List cassettes with tokens, cost, size, and warnings
-runlog show     CASE [--dir PATH] [--json]          Show a step-by-step timeline and diagnostics
-runlog insights [CASE] [--dir PATH] [--json]        Analyze context bloat, loops, bottlenecks, and cost
-runlog diff     LEFT RIGHT [--format text|markdown|json] [--exit-code]  Diff two cassettes or files
-runlog report   [CASE | --all] [--dir PATH] [--out F]  Write a self-contained HTML case or suite report
+runlog init       [--dir PATH] [--with-action]        Initialize [tool.runlog], cassette dir, and CI workflow
+runlog list       [--dir PATH] [--json]               List cassettes with tokens, cost, size, and warnings
+runlog show       CASE [--dir PATH] [--json]          Show a step-by-step timeline and diagnostics
+runlog insights   [CASE] [--dir PATH] [--json]        Analyze context bloat, loops, bottlenecks, and cost
+runlog diff       LEFT RIGHT [--format text|markdown|json] [--exit-code]  Diff two cassettes or files
+runlog history    CASE [--diff N] [--json]            List archived runs or diff against a past run
+runlog judge      CASE --new-output TEXT [--threshold 0.8]  Score semantic equivalence via LLM judge
+runlog watch      [--dir PATH]                        Watch cassettes and print live insight diffs
+runlog pr-summary [--base-ref REF] [--fail-on-warnings]  Generate a PR Markdown summary across cassettes
+runlog report     [CASE | --all] [--dir PATH] [--out F]  Write a self-contained HTML case or suite report
 ```
 
 ## Design principles
@@ -165,16 +173,18 @@ runlog report   [CASE | --all] [--dir PATH] [--out F]  Write a self-contained HT
 - [x] Secret redaction by key and regex
 - [x] Cassette size guard (`warn-cassette-kb` / `max-cassette-kb`)
 - [x] pytest plugin (`runlog` fixture, `--runlog-*` flags, and session savings/warnings summary)
-- [x] CLI: `list`, `show`, `insights`, `diff`, `report` (single-case and `--all` suite overview)
+- [x] CLI: `init`, `list`, `show`, `insights`, `diff`, `history`, `judge`, `watch`, `pr-summary`, `report`
 - [x] Self-contained HTML reports with latency breakdown bar, token trajectory SVG chart, insights panel, and step filtering
-- [x] OpenAI adapter (`instrument_openai`), LangChain adapter (`instrument_chat_model`), and Python tool decorator (`instrument_tool`)
+- [x] Adapters: `instrument()` auto-dispatcher plus OpenAI, Anthropic, Google Gemini, LangChain, OpenAI Agents SDK, LiteLLM, `httpx`/`requests`, and `instrument_tool`
+- [x] Semantic snapshot assertions (`assert_semantic_snapshot` / `runlog judge`)
+- [x] Versioned run history (`.history/<case>/`) and live `runlog watch`
+- [x] GitHub Action (`action.yml`) with PR summary comments (`runlog pr-summary`)
 - [x] Async record/replay and SDK-object deserialization
 - [x] Offline adapter demo with a committed cassette
 - [x] Unit + integration tests, ruff, mypy, GitHub Actions
 
 ## Next
 
-- [ ] GitHub Action with PR summary (powered by `runlog diff --format markdown`)
 - [ ] "Instrument your agent in 10 minutes" guide
 - [ ] pytest plugin listing and PyPI release
 - [ ] TypeScript SDK

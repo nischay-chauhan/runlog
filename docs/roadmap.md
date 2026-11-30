@@ -21,7 +21,7 @@
 - [x] `runlog diff CASE_A CASE_B` for two cassettes (text, Markdown, JSON)
 - [x] Cassette size guard (`warn-cassette-kb` / `max-cassette-kb`) and clear error for oversized payloads
 - [x] Behavioral & cost insights engine (`runlog insights`, context bloat attribution, loop detection, offline cost estimation, suite HTML report)
-- [ ] GitHub Action with a PR summary comment
+- [x] GitHub Action with a PR summary comment (`action.yml` + `runlog pr-summary`)
 - [ ] Docs: "instrument your agent in 10 minutes"
 - [ ] PyPI release (`runlog-dev`) and pytest plugin listing
 
@@ -33,8 +33,8 @@ regression.
 
 - [ ] Benchmark: recorder overhead, replay determinism, regressions caught
 - [ ] Three public example agents (SQL, support, coding)
-- [ ] Optional LLM-judge scoring for semantic output changes
-- [ ] Run history: keep multiple cassettes per case and diff them
+- [x] Optional LLM-judge scoring for semantic output changes (`assert_semantic_snapshot` + `runlog judge`)
+- [x] Run history: keep multiple cassettes per case and diff them (`runlog history`)
 - [x] `runlog report --all` for a CI artifact
 - [ ] TypeScript SDK (if there is demand)
 

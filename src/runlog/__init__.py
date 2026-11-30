@@ -8,6 +8,19 @@ from __future__ import annotations
 
 from importlib.metadata import PackageNotFoundError, version
 
+from runlog.adapters import (
+    instrument,
+    instrument_agent,
+    instrument_agents_runner,
+    instrument_anthropic,
+    instrument_chat_model,
+    instrument_gemini,
+    instrument_httpx,
+    instrument_litellm,
+    instrument_openai,
+    instrument_requests,
+    instrument_tool,
+)
 from runlog.cassette import Cassette, Metrics, Step, Usage
 from runlog.diff import CassetteDiff, StepDiff, diff_cassettes
 from runlog.history import HistoryEntry, HistoryStore
@@ -23,7 +36,6 @@ from runlog.judge import JudgeResult, judge_outputs
 from runlog.pr_summary import PRSummary, build_pr_summary, format_pr_summary_markdown
 from runlog.pricing import ModelPricing
 from runlog.recorder import Case, RunlogSession
-from runlog.tools import instrument_tool
 from runlog.watcher import watch
 
 try:
@@ -55,6 +67,16 @@ __all__ = [
     "build_pr_summary",
     "diff_cassettes",
     "format_pr_summary_markdown",
+    "instrument",
+    "instrument_agent",
+    "instrument_agents_runner",
+    "instrument_anthropic",
+    "instrument_chat_model",
+    "instrument_gemini",
+    "instrument_httpx",
+    "instrument_litellm",
+    "instrument_openai",
+    "instrument_requests",
     "instrument_tool",
     "judge_outputs",
     "watch",

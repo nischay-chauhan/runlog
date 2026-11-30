@@ -14,6 +14,7 @@ from runlog.cassette import Cassette
 from runlog.config import Config, load_config
 from runlog.diff import diff_cassettes, format_diff_markdown, format_diff_text
 from runlog.errors import CassetteError, RunlogError
+from runlog.init import init_project
 from runlog.insights import CaseInsights, SuiteInsights, analyze_cassette, analyze_suite
 from runlog.judge import judge_outputs
 from runlog.pr_summary import (
@@ -346,6 +347,21 @@ def _cmd_pr_summary(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_init(args: argparse.Namespace) -> int:
+    result = init_project(
+        Path.cwd(),
+        cassette_dir=args.directory,
+        with_action=args.with_action,
+        force=args.force,
+    )
+    print(f"cassette dir: {result.cassette_dir}")
+    if result.pyproject_updated:
+        print("updated pyproject.toml with [tool.runlog]")
+    if result.workflow_path is not None:
+        print(f"wrote {result.workflow_path}")
+    return 0
+
+
 def _cmd_judge(args: argparse.Namespace) -> int:
     config = _load_cli_config(args)
     cassette = _store(config).load(args.case)
@@ -512,6 +528,20 @@ def build_parser() -> argparse.ArgumentParser:
         help="Exit with code 1 when behavioral warnings exist.",
     )
     pr_parser.set_defaults(func=_cmd_pr_summary)
+
+    init_parser = subparsers.add_parser(
+        "init", help="Initialize [tool.runlog] config, cassette dir, and optional CI workflow."
+    )
+    init_parser.add_argument("--dir", dest="directory", type=Path, default=None)
+    init_parser.add_argument(
+        "--with-action",
+        action="store_true",
+        help="Write .github/workflows/runlog.yml for PR diff comments.",
+    )
+    init_parser.add_argument(
+        "--force", action="store_true", help="Overwrite existing workflow file."
+    )
+    init_parser.set_defaults(func=_cmd_init)
 
     return parser
 
