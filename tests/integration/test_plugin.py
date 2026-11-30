@@ -40,6 +40,7 @@ def test_record_then_replay(pytester: pytest.Pytester, tmp_path: Path) -> None:
 
     replayed = pytester.runpytest("--runlog-replay", "--runlog-dir", str(cassette_dir))
     replayed.assert_outcomes(passed=1)
+    replayed.stdout.fnmatch_lines(["*runlog summary*", "*1 replayed*", "*offline replay:*"])
 
 
 def test_conflicting_flags_are_a_usage_error(pytester: pytest.Pytester) -> None:
@@ -62,3 +63,22 @@ def test_fixture_requires_a_mode(pytester: pytest.Pytester) -> None:
 
     result.assert_outcomes(failed=1)
     result.stdout.fnmatch_lines(["*Runlog is disabled*"])
+
+
+def test_terminal_summary_prints_insights_warnings(
+    pytester: pytest.Pytester, tmp_path: Path
+) -> None:
+    cassette_dir = tmp_path / "cassettes"
+    pytester.makepyfile(
+        test_warn="""
+        def test_warn(runlog):
+            with runlog.case("warn_case") as case:
+                case.tool(name="sql", args={"q": 1}, call=lambda: [1])
+                case.tool(name="sql", args={"q": 1}, call=lambda: [1])
+        """
+    )
+    recorded = pytester.runpytest("--runlog-record", "--runlog-dir", str(cassette_dir))
+    recorded.assert_outcomes(passed=1)
+    recorded.stdout.fnmatch_lines(
+        ["*runlog summary*", "*1 recorded*", "*insights warnings*", "*Duplicate tool call*"]
+    )

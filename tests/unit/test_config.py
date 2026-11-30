@@ -84,3 +84,30 @@ def test_invalid_strict_value_is_rejected(tmp_path: Path) -> None:
 
     with pytest.raises(ConfigError, match="must be a boolean"):
         load_config(tmp_path)
+
+
+def test_reads_size_guards_and_pricing_overrides(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text(
+        "[tool.runlog]\n"
+        "warn-cassette-kb = 128\n"
+        "max-cassette-kb = 512\n"
+        "[tool.runlog.pricing.my-model]\n"
+        "input = 1.5\n"
+        "output = 6.0\n",
+        encoding="utf-8",
+    )
+
+    config = load_config(tmp_path)
+    assert config.warn_cassette_kb == 128
+    assert config.max_cassette_kb == 512
+    assert config.pricing_map()["my-model"].input_per_1m == 1.5
+    assert config.pricing_map()["my-model"].output_per_1m == 6.0
+
+
+def test_invalid_pricing_is_rejected(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text(
+        "[tool.runlog.pricing.bad]\ninput = -1\noutput = 2\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ConfigError, match="non-negative numbers"):
+        load_config(tmp_path)

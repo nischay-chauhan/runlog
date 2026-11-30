@@ -18,9 +18,10 @@
 - [x] LangChain adapter (chat models, sync and async)
 - [x] Async record/replay and SDK-object reconstruction
 - [x] Offline adapter demo with a committed cassette
-- [ ] `runlog diff CASE_A CASE_B` for two cassettes
+- [x] `runlog diff CASE_A CASE_B` for two cassettes (text, Markdown, JSON)
+- [x] Cassette size guard (`warn-cassette-kb` / `max-cassette-kb`) and clear error for oversized payloads
+- [x] Behavioral & cost insights engine (`runlog insights`, context bloat attribution, loop detection, offline cost estimation, suite HTML report)
 - [ ] GitHub Action with a PR summary comment
-- [ ] Cassette size guard and a clear error for oversized payloads
 - [ ] Docs: "instrument your agent in 10 minutes"
 - [ ] PyPI release (`runlog-dev`) and pytest plugin listing
 
@@ -34,7 +35,7 @@ regression.
 - [ ] Three public example agents (SQL, support, coding)
 - [ ] Optional LLM-judge scoring for semantic output changes
 - [ ] Run history: keep multiple cassettes per case and diff them
-- [ ] `runlog report --all` for a CI artifact
+- [x] `runlog report --all` for a CI artifact
 - [ ] TypeScript SDK (if there is demand)
 
 **Exit criteria:** 10 external repositories use the plugin; at least one

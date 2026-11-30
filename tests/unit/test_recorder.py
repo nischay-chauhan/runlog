@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 
 import pytest
 
@@ -244,3 +245,119 @@ def test_async_llm_and_tool_record_and_replay(store: CassetteStore) -> None:
 
 async def _async_result(value: object) -> object:
     return value
+
+
+def test_replay_request_mismatch_includes_unified_diff(store: CassetteStore) -> None:
+    _record_demo(store)
+    replay = RunlogSession(store, mode="replay")
+
+    with pytest.raises(ReplayMismatch) as excinfo, replay.case("demo") as case:
+        case.llm(name="fake", request={"prompt": "changed"}, call=lambda: {})
+
+    message = str(excinfo.value)
+    assert "request changed at step 0" in message
+    assert '-  "prompt": "hi"' in message
+    assert '+  "prompt": "changed"' in message
+
+
+def test_replay_path_divergence_shows_recorded_and_actual_paths(store: CassetteStore) -> None:
+    _record_demo(store)
+    replay = RunlogSession(store, mode="replay")
+
+    with pytest.raises(ReplayMismatch) as excinfo, replay.case("demo") as case:
+        case.llm(name="fake", request={"prompt": "hi"}, call=lambda: {})
+        case.llm(name="other", request={}, call=lambda: {})
+
+    message = str(excinfo.value)
+    assert "Recorded path: #0 llm:fake -> #1 tool:sql" in message
+    assert "Actual path:   #0 llm:fake -> #1 llm:other (diverged)" in message
+
+
+def test_capture_errors_records_and_replays_step_error(store: CassetteStore) -> None:
+    record = RunlogSession(store, mode="record")
+    with record.case("err-case", input={"q": "test"}) as case:
+        with contextlib.suppress(ValueError):
+            case.tool(
+                name="flaky",
+                args={"attempt": 1},
+                call=lambda: (_ for _ in ()).throw(ValueError("timeout")),
+                capture_errors=True,
+            )
+        result = case.tool(name="flaky", args={"attempt": 2}, call=lambda: "ok")
+    assert result == "ok"
+
+    recorded = store.load("err-case")
+    assert recorded.input == {"q": "test"}
+    assert recorded.steps[0].error == "ValueError: timeout"
+
+    replay = RunlogSession(store, mode="replay")
+    with replay.case("err-case") as case:
+        with pytest.raises(RuntimeError, match="ValueError: timeout"):
+            case.tool(name="flaky", args={"attempt": 1}, call=lambda: "never")
+        assert case.tool(name="flaky", args={"attempt": 2}, call=lambda: "never") == "ok"
+
+
+def test_max_cassette_kb_guard_rejects_oversized_cassette(store: CassetteStore) -> None:
+    from runlog.errors import CassetteError
+
+    session = RunlogSession(store, mode="record", max_cassette_kb=1)
+    with (
+        pytest.raises(CassetteError, match="exceeds max-cassette-kb=1 KB"),
+        session.case("big") as case,
+    ):
+        case.tool(name="dump", args={}, call=lambda: "x" * 3000)
+
+
+def test_auto_enriches_cost_during_recording(store: CassetteStore) -> None:
+    session = RunlogSession(store, mode="record")
+    with session.case("priced") as case:
+        case.llm(
+            name="chat",
+            request={"kwargs": {"model": "gpt-4.1-mini"}},
+            call=lambda: {"ok": True},
+            usage=Usage(input_tokens=1_000_000, output_tokens=0),
+        )
+
+    cassette = store.load("priced")
+    assert cassette.metrics.cost_usd == 0.4
+
+
+def test_async_capture_errors_and_extra_step_mismatch(store: CassetteStore) -> None:
+    async def run() -> None:
+        session = RunlogSession(store, mode="record")
+        with session.case("async-err") as case:
+            with contextlib.suppress(RuntimeError):
+                await case.llm_async(
+                    name="chat",
+                    request={"p": 1},
+                    call=lambda: _raise_async("rate limit"),
+                    capture_errors=True,
+                )
+            with contextlib.suppress(ValueError):
+                await case.tool_async(
+                    name="db",
+                    args={"q": "x"},
+                    call=lambda: _raise_async_val("bad sql"),
+                    capture_errors=True,
+                )
+
+    asyncio.run(run())
+    loaded = store.load("async-err")
+    assert loaded.steps[0].error == "RuntimeError: rate limit"
+    assert loaded.steps[1].error == "ValueError: bad sql"
+
+    replay = RunlogSession(store, mode="replay")
+    with pytest.raises(ReplayMismatch, match="only has 2 steps"), replay.case("async-err") as case:
+        with contextlib.suppress(RuntimeError):
+            case.llm(name="chat", request={"p": 1}, call=lambda: {})
+        with contextlib.suppress(RuntimeError):
+            case.tool(name="db", args={"q": "x"}, call=lambda: {})
+        case.tool(name="extra", args={}, call=lambda: {})
+
+
+async def _raise_async(msg: str) -> object:
+    raise RuntimeError(msg)
+
+
+async def _raise_async_val(msg: str) -> object:
+    raise ValueError(msg)

@@ -25,3 +25,7 @@ class ReplayMismatch(RunlogError):
 
 class RecordingError(RunlogError):
     """A run could not be recorded."""
+
+
+class RecordedStepError(RunlogError, RuntimeError):
+    """A recorded step raised an error that is being replayed."""

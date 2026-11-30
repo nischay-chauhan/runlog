@@ -117,6 +117,12 @@ mode = "replay"                 # off | record | replay | update
 cassette-dir = ".runlog/cassettes"
 strict = true                   # fail if replay uses fewer steps than recorded
 redact = ["sk-[A-Za-z0-9]+"]    # regexes applied to recorded strings
+warn-cassette-kb = 256          # warn in insights/reports above this size
+max-cassette-kb = 1024          # optional hard cap on recorded cassette size
+
+[tool.runlog.pricing."my-custom-model"]
+input = 0.50                    # USD per 1M input tokens
+output = 2.00                   # USD per 1M output tokens
 ```
 
 Precedence: explicit flags → environment variables → `pyproject.toml` → defaults.
@@ -131,9 +137,11 @@ Secret-looking keys (`api_key`, `authorization`, `password`, `token`, …) are r
 ## CLI
 
 ```text
-runlog list   [--dir PATH]                 List recorded cassettes
-runlog show   CASE [--dir PATH] [--json]   Show a step-by-step timeline
-runlog report CASE [--dir PATH] [--out F]  Write a self-contained HTML report
+runlog list     [--dir PATH] [--json]               List cassettes with tokens, cost, size, and warnings
+runlog show     CASE [--dir PATH] [--json]          Show a step-by-step timeline and diagnostics
+runlog insights [CASE] [--dir PATH] [--json]        Analyze context bloat, loops, bottlenecks, and cost
+runlog diff     LEFT RIGHT [--format text|markdown|json] [--exit-code]  Diff two cassettes or files
+runlog report   [CASE | --all] [--dir PATH] [--out F]  Write a self-contained HTML case or suite report
 ```
 
 ## Design principles
@@ -147,25 +155,26 @@ runlog report CASE [--dir PATH] [--out F]  Write a self-contained HTML report
 ## What works today
 
 - [x] Versioned cassette schema and atomic JSON storage
-- [x] Record and replay of LLM and tool calls
-- [x] Request-fingerprint validation with actionable mismatches
+- [x] Record and replay of LLM and tool calls (with optional `capture_errors=True` and `case.set_input(...)`)
+- [x] Request-fingerprint validation with unified request diffs and execution-path divergence traces
+- [x] Behavioral & cost insights engine (context bloat attribution, duplicate/loop detection, latency & framework overhead breakdown, truncation & redaction audits)
+- [x] Offline model pricing registry with automatic `cost_usd` estimation and `[tool.runlog.pricing]` overrides
+- [x] Structural `runlog diff` (text, PR-ready Markdown, JSON) with step alignment and token/cost deltas
 - [x] Final-output snapshots with unified diffs
 - [x] Strict mode (detects unused recorded steps)
 - [x] Secret redaction by key and regex
-- [x] pytest plugin (`runlog` fixture, `--runlog-*` flags)
-- [x] CLI: `list`, `show`, `report`
-- [x] Self-contained HTML report
-- [x] OpenAI adapter: Chat Completions + Responses, sync and async
-- [x] LangChain adapter: `invoke` and `ainvoke`
+- [x] Cassette size guard (`warn-cassette-kb` / `max-cassette-kb`)
+- [x] pytest plugin (`runlog` fixture, `--runlog-*` flags, and session savings/warnings summary)
+- [x] CLI: `list`, `show`, `insights`, `diff`, `report` (single-case and `--all` suite overview)
+- [x] Self-contained HTML reports with latency breakdown bar, token trajectory SVG chart, insights panel, and step filtering
+- [x] OpenAI adapter (`instrument_openai`), LangChain adapter (`instrument_chat_model`), and Python tool decorator (`instrument_tool`)
 - [x] Async record/replay and SDK-object deserialization
 - [x] Offline adapter demo with a committed cassette
 - [x] Unit + integration tests, ruff, mypy, GitHub Actions
 
 ## Next
 
-- [ ] `runlog diff` between two cassettes
-- [ ] GitHub Action with PR summary
-- [ ] Cassette size guard for oversized payloads
+- [ ] GitHub Action with PR summary (powered by `runlog diff --format markdown`)
 - [ ] "Instrument your agent in 10 minutes" guide
 - [ ] pytest plugin listing and PyPI release
 - [ ] TypeScript SDK

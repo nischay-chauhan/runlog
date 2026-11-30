@@ -18,10 +18,12 @@ from pathlib import Path
 from typing import Any, Literal
 
 from runlog.errors import ConfigError
+from runlog.pricing import ModelPricing
 
 Mode = Literal["off", "record", "replay", "update"]
 MODES: tuple[Mode, ...] = ("off", "record", "replay", "update")
 DEFAULT_CASSETTE_DIR = Path(".runlog") / "cassettes"
+DEFAULT_WARN_CASSETTE_KB = 256
 ENV_MODE = "RUNLOG_MODE"
 ENV_CASSETTE_DIR = "RUNLOG_CASSETTE_DIR"
 
@@ -35,6 +37,14 @@ class Config:
     strict: bool = True
     redact: tuple[str, ...] = ()
     project_root: Path = Path()
+    warn_cassette_kb: int = DEFAULT_WARN_CASSETTE_KB
+    max_cassette_kb: int | None = None
+    pricing: tuple[tuple[str, ModelPricing], ...] = ()
+
+    def pricing_map(self) -> dict[str, ModelPricing]:
+        """Return custom pricing overrides as a mapping."""
+
+        return dict(self.pricing)
 
 
 def _find_pyproject(start: Path) -> Path | None:
@@ -64,6 +74,40 @@ def _parse_mode(value: object, *, source: str) -> Mode:
     if not isinstance(value, str) or value not in MODES:
         raise ConfigError(f"{source} must be one of {MODES}, got {value!r}")
     return value
+
+
+def _parse_positive_int(value: object, *, source: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        raise ConfigError(f"{source} must be a positive integer, got {value!r}")
+    return value
+
+
+def _parse_pricing(raw: object) -> tuple[tuple[str, ModelPricing], ...]:
+    if raw is None:
+        return ()
+    if not isinstance(raw, dict):
+        raise ConfigError("[tool.runlog.pricing] must be a table of model prices")
+    parsed: list[tuple[str, ModelPricing]] = []
+    for model, entry in raw.items():
+        if not isinstance(model, str) or not model.strip() or not isinstance(entry, dict):
+            raise ConfigError(
+                f"[tool.runlog.pricing.{model}] must be a table with 'input' and 'output'"
+            )
+        inp = entry.get("input")
+        out = entry.get("output")
+        if (
+            isinstance(inp, bool)
+            or isinstance(out, bool)
+            or not isinstance(inp, (int, float))
+            or not isinstance(out, (int, float))
+            or inp < 0
+            or out < 0
+        ):
+            raise ConfigError(
+                f"[tool.runlog.pricing.{model}] 'input' and 'output' must be non-negative numbers"
+            )
+        parsed.append((model.strip(), ModelPricing(float(inp), float(out))))
+    return tuple(parsed)
 
 
 def load_config(
@@ -115,10 +159,25 @@ def load_config(
                 f"[tool.runlog].redact contains invalid regex {pattern!r}: {exc}"
             ) from exc
 
+    warn_kb = DEFAULT_WARN_CASSETTE_KB
+    if "warn-cassette-kb" in raw:
+        warn_kb = _parse_positive_int(
+            raw["warn-cassette-kb"], source="[tool.runlog].warn-cassette-kb"
+        )
+
+    max_kb: int | None = None
+    if "max-cassette-kb" in raw:
+        max_kb = _parse_positive_int(raw["max-cassette-kb"], source="[tool.runlog].max-cassette-kb")
+
+    pricing = _parse_pricing(raw.get("pricing"))
+
     return Config(
         cassette_dir=selected_dir.resolve(),
         mode=selected_mode,
         strict=selected_strict,
         redact=tuple(raw_redact),
         project_root=project_root,
+        warn_cassette_kb=warn_kb,
+        max_cassette_kb=max_kb,
+        pricing=pricing,
     )
