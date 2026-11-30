@@ -15,7 +15,22 @@ recorded response, so cassettes remain readable without the SDK installed.
 
 from __future__ import annotations
 
+from runlog.adapters.anthropic import instrument_anthropic
+from runlog.adapters.gemini import instrument_gemini
+from runlog.adapters.http import instrument_httpx, instrument_requests
 from runlog.adapters.langchain import instrument_chat_model
+from runlog.adapters.litellm import instrument_litellm
 from runlog.adapters.openai import instrument_openai
+from runlog.adapters.openai_agents import instrument_agent, instrument_agents_runner
 
-__all__ = ["instrument_chat_model", "instrument_openai"]
+__all__ = [
+    "instrument_agent",
+    "instrument_agents_runner",
+    "instrument_anthropic",
+    "instrument_chat_model",
+    "instrument_gemini",
+    "instrument_httpx",
+    "instrument_litellm",
+    "instrument_openai",
+    "instrument_requests",
+]

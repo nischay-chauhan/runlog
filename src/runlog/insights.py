@@ -210,6 +210,16 @@ def _extract_finish_reason(response: Any) -> str | None:
         reason = choices[0].get("finish_reason")
         if isinstance(reason, str) and reason:
             return reason
+    # Anthropic Messages
+    stop_reason = response.get("stop_reason")
+    if isinstance(stop_reason, str) and stop_reason:
+        return stop_reason
+    # Google Gemini
+    candidates = response.get("candidates")
+    if isinstance(candidates, list) and candidates and isinstance(candidates[0], Mapping):
+        reason = candidates[0].get("finish_reason")
+        if isinstance(reason, str) and reason:
+            return reason
     # OpenAI Responses API
     status = response.get("status")
     if isinstance(status, str) and status:
