@@ -33,7 +33,11 @@ runs:
       if: inputs.pytest-args != ''
       shell: bash
       run: |
-        pytest ${{ inputs.pytest-args }} --runlog-dir "${{ inputs.cassette-dir }}"
+        if command -v uv >/dev/null 2>&1 && [ -f uv.lock ]; then
+          uv run pytest ${{ inputs.pytest-args }} --runlog-dir "${{ inputs.cassette-dir }}"
+        else
+          pytest ${{ inputs.pytest-args }} --runlog-dir "${{ inputs.cassette-dir }}"
+        fi
 
     - name: Generate Runlog PR summary
       id: summary
@@ -49,8 +53,13 @@ runs:
         if [ "$FAIL_ON_WARNINGS" = "true" ]; then
           ARGS+=(--fail-on-warnings)
         fi
+        if command -v uv >/dev/null 2>&1 && [ -f uv.lock ]; then
+          RUNLOG=(uv run runlog)
+        else
+          RUNLOG=(runlog)
+        fi
         set +e
-        runlog pr-summary "${ARGS[@]}"
+        "${RUNLOG[@]}" pr-summary "${ARGS[@]}"
         STATUS=$?
         set -e
         if [ -f "$RUNNER_TEMP/runlog-pr-summary.md" ]; then

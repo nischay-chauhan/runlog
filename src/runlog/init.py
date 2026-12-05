@@ -2,20 +2,28 @@
 
 from __future__ import annotations
 
+import json
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
 from runlog.errors import RunlogError
 
-_DEFAULT_TOOL_SECTION = """
+
+def _default_tool_section(root: Path, cassette_dir: Path) -> str:
+    try:
+        configured_dir = cassette_dir.relative_to(root).as_posix()
+    except ValueError:
+        configured_dir = cassette_dir.as_posix()
+    return f"""
 [tool.runlog]
 mode = "replay"
-cassette-dir = ".runlog/cassettes"
+cassette-dir = {json.dumps(configured_dir, ensure_ascii=False)}
 strict = true
 warn-cassette-kb = 256
 history-limit = 20
 """
+
 
 _DEFAULT_WORKFLOW = """name: Runlog Agent Regression
 
@@ -78,13 +86,14 @@ def init_project(
         if not has_runlog:
             separator = "\n" if raw.endswith("\n") else "\n\n"
             pyproject.write_text(
-                raw + separator + _DEFAULT_TOOL_SECTION.lstrip(),
+                raw + separator + _default_tool_section(project_root, target_dir).lstrip(),
                 encoding="utf-8",
             )
             pyproject_updated = True
     else:
         pyproject.write_text(
-            '[project]\nname = "my-agent"\nversion = "0.1.0"\n' + _DEFAULT_TOOL_SECTION,
+            '[project]\nname = "my-agent"\nversion = "0.1.0"\n'
+            + _default_tool_section(project_root, target_dir),
             encoding="utf-8",
         )
         pyproject_updated = True

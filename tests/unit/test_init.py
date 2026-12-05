@@ -27,6 +27,13 @@ def test_init_project_appends_to_existing_pyproject_and_is_idempotent(tmp_path: 
     assert second.pyproject_updated is False
 
 
+def test_init_project_custom_dir_writes_matching_config(tmp_path: Path) -> None:
+    result = init_project(tmp_path, cassette_dir=Path("fixtures/cassettes"))
+    assert result.cassette_dir == tmp_path / "fixtures" / "cassettes"
+    parsed = tomllib.loads((tmp_path / "pyproject.toml").read_text(encoding="utf-8"))
+    assert parsed["tool"]["runlog"]["cassette-dir"] == "fixtures/cassettes"
+
+
 def test_init_project_with_action_and_force(tmp_path: Path) -> None:
     res = init_project(tmp_path, with_action=True)
     assert res.workflow_path is not None
