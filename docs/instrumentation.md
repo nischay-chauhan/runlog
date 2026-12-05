@@ -1,7 +1,11 @@
 # Instrument your agent in 10 minutes
 
 This guide takes an agent that calls an LLM SDK and turns it into a
-deterministic pytest regression test. The short version:
+deterministic pytest regression test. For the complete surface, see
+[Capabilities](capabilities.md), the [CLI reference](cli.md), and the
+[Python API reference](api.md).
+
+The short version:
 
 ```text
 install extra -> runlog init -> wrap the client -> record once -> replay in CI

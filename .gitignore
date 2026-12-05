@@ -29,3 +29,6 @@ htmlcov/
 .runlog/*.tmp
 *-report.html
 *-report.png
+
+# Documentation build output
+site/

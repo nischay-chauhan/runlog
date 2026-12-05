@@ -69,6 +69,24 @@ For non-deterministic wording, use semantic snapshot assertions:
 runlog.assert_semantic_snapshot(result, model="gpt-4o-mini", threshold=0.8)
 ```
 
+## Documentation
+
+- [Capabilities](docs/capabilities.md) — the complete feature guide.
+- [Instrument your agent in 10 minutes](docs/instrumentation.md) — practical
+  adapter walkthrough.
+- [Configuration](docs/configuration.md) — modes, paths, redaction, pricing,
+  size limits, and history.
+- [CLI reference](docs/cli.md) — every command, option, output format, and exit
+  code.
+- [Python API reference](docs/api.md) — public classes, methods, adapters, and
+  helpers.
+- [Cassette format v1](docs/cassette-format.md) — schema, hashing, and matching.
+- [CI and GitHub Action](docs/ci.md) — replay in CI, PR summaries, and reports.
+- [Architecture](docs/architecture.md) and [Limitations](docs/limitations.md).
+
+The same documentation is published as a GitHub Pages site:
+<https://nischay-chauhan.github.io/runlog/>.
+
 ## Quickstart
 
 Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/). Runlog is not on PyPI yet, so install from source:
@@ -143,17 +161,19 @@ Secret-looking keys (`api_key`, `authorization`, `password`, `token`, …) are r
 ## CLI
 
 ```text
-runlog init       [--dir PATH] [--with-action]        Initialize [tool.runlog], cassette dir, and CI workflow
+runlog init       [--dir PATH] [--with-action] [--force]  Initialize config, cassettes, and CI
 runlog list       [--dir PATH] [--json]               List cassettes with tokens, cost, size, and warnings
 runlog show       CASE [--dir PATH] [--json]          Show a step-by-step timeline and diagnostics
 runlog insights   [CASE] [--dir PATH] [--json]        Analyze context bloat, loops, bottlenecks, and cost
 runlog diff       LEFT RIGHT [--format text|markdown|json] [--exit-code]  Diff two cassettes or files
 runlog history    CASE [--diff N] [--json]            List archived runs or diff against a past run
-runlog judge      CASE --new-output TEXT [--threshold 0.8]  Score semantic equivalence via LLM judge
+runlog judge      CASE --new-output TEXT [--model M] [--threshold 0.8] [--json]  Score semantic equivalence
 runlog watch      [--dir PATH]                        Watch cassettes and print live insight diffs
-runlog pr-summary [--base-ref REF] [--fail-on-warnings]  Generate a PR Markdown summary across cassettes
+runlog pr-summary [--base-ref REF] [--base-dir DIR] [--format markdown|json] [--out F] [--fail-on-warnings]
 runlog report     [CASE | --all] [--dir PATH] [--out F]  Write a self-contained HTML case or suite report
 ```
+
+See [`docs/cli.md`](docs/cli.md) for every option, output shape, and exit code.
 
 ## Design principles
 
@@ -184,6 +204,7 @@ runlog report     [CASE | --all] [--dir PATH] [--out F]  Write a self-contained 
 - [x] GitHub Action (`action.yml`) with PR summary comments (`runlog pr-summary`)
 - [x] Async record/replay and SDK-object deserialization
 - [x] Offline adapter demo with a committed cassette
+- [x] Comprehensive capabilities, CLI, configuration, and API documentation with a GitHub Pages site
 - [x] Unit + integration tests, ruff, mypy, GitHub Actions
 
 ## Next

@@ -8,14 +8,30 @@ src/runlog/
 ├── cassette.py        Pydantic schema, hashing, JSON conversion
 ├── config.py          pyproject/env/flag precedence
 ├── recorder.py        Case + RunlogSession: record/replay state machine
-├── storage.py         Atomic cassette files and summaries
-├── plugin.py          pytest options, marker, runlog fixture
-├── cli.py             list / show / report
-├── report.py          Self-contained HTML rendering
+├── storage.py         Atomic cassette files, summaries, history access
+├── history.py         Archived run storage and retrieval
+├── plugin.py          pytest options, marker, runlog fixture, summary
+├── cli.py             init / list / show / insights / diff / history /
+│                      judge / watch / pr-summary / report
+├── report.py          Self-contained HTML case and suite rendering
+├── insights.py        Behavioral, cost, latency, and payload analysis
+├── diff.py            Structural cassette diffing and formatting
+├── judge.py           LLM-judge semantic equivalence
+├── pr_summary.py      Base/head suite comparison and PR Markdown
+├── pricing.py         Offline model pricing and cost estimation
+├── watcher.py         Cassette change watcher
+├── init.py            Project initialization
+├── tools.py           instrument_tool for Python callables
 ├── errors.py          Exception hierarchy
 └── adapters/
+    ├── __init__.py    instrument() auto-dispatcher and exports
     ├── openai.py      Chat Completions + Responses proxies
-    └── langchain.py   Chat model proxy
+    ├── anthropic.py   Messages API proxy
+    ├── gemini.py      google-genai generate_content proxy
+    ├── langchain.py   Chat model invoke/ainvoke proxy
+    ├── openai_agents.py  Runner/Agent model and tool instrumentation
+    ├── litellm.py     completion/acompletion proxy
+    └── http.py        httpx/requests HTTP tool steps
 ```
 
 ## Record flow
@@ -91,6 +107,33 @@ Case.llm(
 
 The async variants (`llm_async`, `tool_async`) follow the same path.
 
+## Analysis and reporting flow
+
+Everything after recording reads cassette JSON; none of it makes network calls
+(except the optional LLM judge).
+
+```text
+cassette JSON
+    │
+    ▼
+Cassette (Pydantic validation)
+    │
+    ├── analyze_cassette() ──► CaseInsights ──► show / insights / report
+    ├── analyze_suite()    ──► SuiteInsights ──► list / report --all
+    ├── diff_cassettes()   ──► CassetteDiff  ──► diff / pr-summary
+    ├── render_html()      ──► standalone case HTML
+    └── render_suite_html()──► standalone suite HTML
+```
+
+- `insights.py` owns all derived metrics and findings so CLI, reports, and the
+  pytest summary agree.
+- `diff.py` aligns steps by `(type, name)` and compares request fingerprints,
+  payloads, metrics, and final output.
+- `pr_summary.py` composes suite analysis and per-case diffs into Markdown.
+- `report.py` renders the same insights into self-contained HTML.
+- `watcher.py` re-runs analysis on file changes and prints only the warning
+  delta.
+
 ## Key decisions
 
 ### pytest as the interface
@@ -139,6 +182,7 @@ canonicalization.
 | Fewer calls than recorded | `ReplayMismatch` on close (strict) |
 | More calls than recorded | `ReplayMismatch` at the extra call |
 | Final output changed | `AssertionError` with unified diff |
+| Recorded step error replayed | `RecordedStepError` with the recorded message |
 | Test fails during recording | Cassette is not written |
 | Invalid cassette JSON | `CassetteError` including the file path |
 | Unsafe case name | `CassetteError` / `RunlogError` |

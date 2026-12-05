@@ -1,9 +1,9 @@
 # Runlog specification (v0.1)
 
 > **v0.2 update:** OpenAI and LangChain adapters now provide automatic
-> instrumentation. See [`README.md`](../README.md) and
-> [`examples/openai_agent`](../examples/openai_agent). The v0.1 scope below is
-> kept as the original contract.
+> instrumentation. See the [README](https://github.com/nischay-chauhan/runlog/blob/main/README.md)
+> and the [OpenAI example](https://github.com/nischay-chauhan/runlog/tree/main/examples/openai_agent).
+> The v0.1 scope below is kept as the original contract.
 
 ## Summary
 

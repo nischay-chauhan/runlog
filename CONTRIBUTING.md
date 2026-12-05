@@ -43,12 +43,13 @@ uv run pre-commit install
 
 ```text
 src/runlog/           library code (src layout, typed)
-src/runlog/adapters/  OpenAI and LangChain instrumentation proxies
+src/runlog/adapters/  SDK and HTTP instrumentation proxies
 tests/unit/           fast unit tests
 tests/integration/    pytest-plugin tests via pytester
 tests/adapters/       real-SDK compatibility tests (optional extras)
 examples/             runnable agents and committed cassettes
-docs/                 specification, format, architecture, roadmap
+docs/                 guides, CLI/API reference, format, architecture, roadmap
+mkdocs.yml            GitHub Pages documentation site
 ```
 
 Design rules:
@@ -62,11 +63,11 @@ Design rules:
 
 ## Good first issues
 
-- Add an Anthropic Messages API adapter.
-- Implement `runlog diff` between two cassettes.
-- Add a `--runlog-report` flag that writes an HTML report after a pytest run.
-- Improve the HTML report's mobile layout.
-- Add a benchmark script for recorder overhead.
+- Add a benchmark script for recorder overhead and replay determinism.
+- Add a third public example agent (support or coding) with a committed cassette.
+- Improve the HTML report's mobile layout and accessibility.
+- Add more adapter compatibility tests across SDK versions.
+- Improve error messages when an SDK response cannot be rebuilt during replay.
 
 ## Pull request checklist
 

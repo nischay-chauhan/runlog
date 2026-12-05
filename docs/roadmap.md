@@ -12,7 +12,7 @@
 - [x] Self-contained HTML report
 - [x] Unit/integration tests, ruff, mypy, CI
 
-## v0.2 — Make it usable on a real agent (current)
+## v0.2 — Make it usable on a real agent (shipped)
 
 - [x] OpenAI adapter (Chat Completions + Responses API)
 - [x] LangChain adapter (chat models, sync and async)
@@ -23,6 +23,7 @@
 - [x] Behavioral & cost insights engine (`runlog insights`, context bloat attribution, loop detection, offline cost estimation, suite HTML report)
 - [x] GitHub Action with a PR summary comment (`action.yml` + `runlog pr-summary`)
 - [x] Docs: ["Instrument your agent in 10 minutes"](instrumentation.md)
+- [x] Comprehensive capabilities, CLI, configuration, and Python API reference, plus a MkDocs documentation site
 - [ ] PyPI release (`runlog-dev`) and pytest plugin listing
 
 **Exit criteria:** a developer can add Runlog to an existing OpenAI/LangChain

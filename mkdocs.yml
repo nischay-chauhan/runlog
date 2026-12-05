@@ -1,0 +1,60 @@
+site_name: Runlog
+site_description: Pytest for AI agents — record, replay, and regression-test agent runs.
+site_url: https://nischay-chauhan.github.io/runlog/
+repo_url: https://github.com/nischay-chauhan/runlog
+repo_name: nischay-chauhan/runlog
+edit_uri: edit/main/docs/
+docs_dir: docs
+strict: true
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+    - search.highlight
+    - search.suggest
+  palette:
+    - scheme: default
+      primary: deep purple
+      accent: teal
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - scheme: slate
+      primary: deep purple
+      accent: teal
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+nav:
+  - Home: index.md
+  - Capabilities: capabilities.md
+  - Instrumentation: instrumentation.md
+  - Configuration: configuration.md
+  - CLI reference: cli.md
+  - Python API: api.md
+  - Cassette format: cassette-format.md
+  - CI and GitHub Action: ci.md
+  - Architecture: architecture.md
+  - Limitations: limitations.md
+  - Roadmap: roadmap.md
+  - Original specification: spec.md
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+
+plugins:
+  - search
