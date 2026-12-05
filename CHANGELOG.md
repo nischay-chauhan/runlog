@@ -7,6 +7,19 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Anthropic, Google Gemini, OpenAI Agents SDK, LiteLLM, and `httpx`/`requests`
+  adapters, plus a callable `instrument_tool` wrapper.
+- `instrument()` auto-dispatcher that selects an adapter from the target's
+  shape.
+- `runlog diff`, `insights`, `history`, `judge`, `watch`, `pr-summary`, and
+  `init` commands.
+- Offline model pricing, cassette size guards, semantic snapshot assertions,
+  versioned run history, richer HTML reports, and a GitHub Action with PR
+  summary comments.
+- ["Instrument your agent in 10 minutes"](docs/instrumentation.md) guide.
+
 ## [0.2.0] - 2026-11-30
 
 ### Added

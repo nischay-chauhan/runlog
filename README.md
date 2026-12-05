@@ -60,6 +60,9 @@ def test_refund_question(runlog):
 
 `instrument(target, case)` auto-detects **OpenAI** (Chat Completions + Responses API), **Anthropic** (`messages.create`), **Google Gemini** (`google-genai`), **LangChain** (`invoke`/`ainvoke`), **OpenAI Agents SDK** (`Runner.run`/`run_sync` & `Agent`), **LiteLLM** (`completion`/`acompletion`), **httpx / requests** (recorded as tool steps), and Python callables. Specific `instrument_*` functions are also exported from `runlog` and `runlog.adapters`. During replay, recorded JSON is rebuilt into the SDK's response types when installed.
 
+See [`docs/instrumentation.md`](docs/instrumentation.md) for a step-by-step
+10-minute guide covering every adapter, CI setup, and troubleshooting.
+
 For non-deterministic wording, use semantic snapshot assertions:
 
 ```python
@@ -185,7 +188,6 @@ runlog report     [CASE | --all] [--dir PATH] [--out F]  Write a self-contained 
 
 ## Next
 
-- [ ] "Instrument your agent in 10 minutes" guide
 - [ ] pytest plugin listing and PyPI release
 - [ ] TypeScript SDK
 - [ ] Benchmark: overhead, determinism, regressions caught

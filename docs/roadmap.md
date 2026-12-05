@@ -22,7 +22,7 @@
 - [x] Cassette size guard (`warn-cassette-kb` / `max-cassette-kb`) and clear error for oversized payloads
 - [x] Behavioral & cost insights engine (`runlog insights`, context bloat attribution, loop detection, offline cost estimation, suite HTML report)
 - [x] GitHub Action with a PR summary comment (`action.yml` + `runlog pr-summary`)
-- [ ] Docs: "instrument your agent in 10 minutes"
+- [x] Docs: ["Instrument your agent in 10 minutes"](instrumentation.md)
 - [ ] PyPI release (`runlog-dev`) and pytest plugin listing
 
 **Exit criteria:** a developer can add Runlog to an existing OpenAI/LangChain
